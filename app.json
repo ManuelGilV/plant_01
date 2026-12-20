@@ -40,7 +40,7 @@
       [
         "expo-roomplan",
         {
-          "cameraPermissionText": "Usamos la cámara y LiDAR para crear el plano de tu estancia."
+          "cameraPermissionText": "Usamos la cámara para estimar y crear el plano de tu estancia."
         }
       ],
       [
