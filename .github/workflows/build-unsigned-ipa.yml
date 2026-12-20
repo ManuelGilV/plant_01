@@ -50,18 +50,18 @@ jobs:
           workspace_name="$(basename "$workspace" .xcworkspace)"
           scheme_list="$(xcodebuild -list -workspace "$workspace")"
           printf '%s\n' "$scheme_list"
-          scheme="$(printf '%s\n' "$scheme_list" | awk '
+          scheme="$(printf '%s\n' "$scheme_list" | awk -v expected="$workspace_name" '
             /^[[:space:]]*Schemes:/ { in_schemes = 1; next }
             in_schemes && NF {
               sub(/^[[:space:]]+/, "")
-              if ($0 !~ /^(Pods-|.*Tests?$)/) {
+              if ($0 == expected) {
                 print
                 exit
               }
             }
           ')"
           if [[ -z "$scheme" ]]; then
-            echo "No app scheme found in workspace $workspace."
+            echo "No app scheme named $workspace_name found in workspace $workspace."
             exit 1
           fi
 
@@ -84,6 +84,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          diagnostics_path="$RUNNER_TEMP/plant-place-diagnostics"
+          mkdir -p "$diagnostics_path"
+          exec > >(tee -a "$diagnostics_path/package.log") 2>&1
           products_path="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos"
           app_paths="$(find "$products_path" -type d -name '*.app' ! -name '*Tests*' -prune -print)"
           app_count="$(printf '%s\n' "$app_paths" | awk 'NF { count++ } END { print count + 0 }')"
@@ -100,7 +103,7 @@ jobs:
           /usr/bin/zip -qr "$GITHUB_WORKSPACE/plant-place-unsigned.ipa" Payload
           unzip -t "$GITHUB_WORKSPACE/plant-place-unsigned.ipa"
 
-      - name: Save Xcode diagnostics when the build fails
+      - name: Save build diagnostics when the workflow fails
         if: failure()
         uses: actions/upload-artifact@v7
         with:
