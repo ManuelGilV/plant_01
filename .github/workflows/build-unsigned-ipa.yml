@@ -48,24 +48,22 @@ jobs:
           fi
 
           workspace_name="$(basename "$workspace" .xcworkspace)"
-          schemes_json="$(xcodebuild -list -json -workspace "$workspace")"
-          scheme="$(printf '%s' "$schemes_json" | node -e '
-            let input = "";
-            process.stdin.on("data", chunk => input += chunk);
-            process.stdin.on("end", () => {
-              const listing = JSON.parse(input);
-              const schemes = listing.workspace?.schemes ?? [];
-              const normalizedWorkspace = (listing.workspace?.name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-              const matching = schemes.find(name => name.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedWorkspace);
-              const appScheme = matching ?? schemes.find(name => !/(pods|test)/i.test(name));
-              if (!appScheme) {
-                process.stderr.write(`No app scheme found. Available schemes: ${schemes.join(", ")}\n`);
-                process.exitCode = 1;
-                return;
+          scheme_list="$(xcodebuild -list -workspace "$workspace")"
+          printf '%s\n' "$scheme_list"
+          scheme="$(printf '%s\n' "$scheme_list" | awk '
+            /^[[:space:]]*Schemes:/ { in_schemes = 1; next }
+            in_schemes && NF {
+              sub(/^[[:space:]]+/, "")
+              if ($0 !~ /^(Pods-|.*Tests?$)/) {
+                print
+                exit
               }
-              process.stdout.write(appScheme);
-            });
-          ')
+            }
+          ')"
+          if [[ -z "$scheme" ]]; then
+            echo "No app scheme found in workspace $workspace."
+            exit 1
+          fi
 
           echo "Building workspace: $workspace"
           echo "Using scheme: $scheme (workspace file: $workspace_name)"
