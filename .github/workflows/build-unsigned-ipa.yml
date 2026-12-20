@@ -36,6 +36,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          diagnostics_path="$RUNNER_TEMP/plant-place-diagnostics"
+          mkdir -p "$diagnostics_path"
+          exec > >(tee -a "$diagnostics_path/xcodebuild.log") 2>&1
 
           workspace="$(find ios -maxdepth 1 -type d -name '*.xcworkspace' -print -quit)"
           if [[ -z "$workspace" ]]; then
@@ -73,11 +76,11 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -resultBundlePath "$RUNNER_TEMP/PlantPlace.xcresult" \
+            -resultBundlePath "$diagnostics_path/PlantPlace.xcresult" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+            build
 
       - name: Package the IPA
         shell: bash
@@ -102,9 +105,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: plant-place-xcode-diagnostics
-          path: |
-            ${{ runner.temp }}/xcodebuild.log
-            ${{ runner.temp }}/PlantPlace.xcresult
+          path: ${{ runner.temp }}/plant-place-diagnostics/
           if-no-files-found: warn
           retention-days: 7
 
