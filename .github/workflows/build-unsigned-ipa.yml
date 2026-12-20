@@ -85,13 +85,14 @@ jobs:
         run: |
           set -euo pipefail
           products_path="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos"
-          mapfile -t app_paths < <(find "$products_path" -maxdepth 1 -type d -name '*.app' ! -name '*Tests*' -print)
-          if [[ "${#app_paths[@]}" -ne 1 ]]; then
-            echo "Expected one built app in $products_path; found ${#app_paths[@]}."
-            find "$products_path" -maxdepth 2 -print
+          app_paths="$(find "$products_path" -type d -name '*.app' ! -name '*Tests*' -prune -print)"
+          app_count="$(printf '%s\n' "$app_paths" | awk 'NF { count++ } END { print count + 0 }')"
+          if [[ "$app_count" -ne 1 ]]; then
+            echo "Expected one built app in $products_path; found $app_count."
+            printf '%s\n' "$app_paths"
             exit 1
           fi
-          app_path="${app_paths[0]}"
+          app_path="$app_paths"
           app_name="$(basename "$app_path")"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           ditto "$app_path" "$RUNNER_TEMP/ipa/Payload/$app_name"
