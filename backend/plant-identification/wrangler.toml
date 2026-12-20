@@ -1,0 +1,11 @@
+name = "plant-place-plant-identification"
+main = "src/index.ts"
+compatibility_date = "2026-11-12"
+
+[[ratelimits]]
+name = "IDENTIFY_LIMITER"
+namespace_id = "18621"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60

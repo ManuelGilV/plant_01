@@ -1,0 +1,66 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_PLANT_IDENTIFY_URL: ${{ vars.PLANT_IDENTIFY_URL }}
+    steps:
+      - name: Check out app source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JavaScript packages
+        run: npm ci
+
+      - name: Generate the native iOS project
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Compile the unsigned iOS app
+        run: >-
+          xcodebuild
+          -workspace ios/plant-place.xcworkspace
+          -scheme plant-place
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/DerivedData"
+          CODE_SIGN_IDENTITY=""
+          CODE_SIGNING_ALLOWED=NO
+          CODE_SIGNING_REQUIRED=NO
+          build
+
+      - name: Package the IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/plant-place.app"
+          test -d "$app_path"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$app_path" "$RUNNER_TEMP/ipa/Payload/plant-place.app"
+          /usr/bin/zip -qr "$GITHUB_WORKSPACE/plant-place-unsigned.ipa" Payload
+          unzip -t "$GITHUB_WORKSPACE/plant-place-unsigned.ipa"
+
+      - name: Upload IPA for Sideloadly
+        uses: actions/upload-artifact@v7
+        with:
+          name: plant-place-unsigned-ipa
+          path: plant-place-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
